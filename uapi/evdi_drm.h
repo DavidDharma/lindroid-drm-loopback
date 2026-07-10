@@ -26,7 +26,12 @@ enum poll_event_type {
 	get_buf = 2,
 	destroy_buf = 3,
 	swap_to = 4,
+#if !IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
 	create_buf = 5
+#else
+	create_buf = 5,
+	disp_pwr = 6
+#endif
 };
 
 struct drm_evdi_connect {

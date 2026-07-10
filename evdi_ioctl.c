@@ -1104,3 +1104,29 @@ int evdi_ioctl_vsync(struct drm_device *dev,
 
 	return 0;
 }
+
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+int evdi_queue_power_event(struct evdi_device *evdi,
+			   int display_id,
+			   bool pwr_on)
+{
+	struct evdi_event *event;
+	struct evdi_disp_power d_pwr;
+
+	if (display_id < 0 || display_id >= LINDROID_MAX_CONNECTORS)
+		return -EINVAL;
+
+	d_pwr.display_id = display_id;
+	d_pwr.power_on = pwr_on;
+
+	event = evdi_event_alloc(evdi, disp_pwr,
+				 atomic_inc_return(&evdi->events.next_poll_id),
+				 &d_pwr, sizeof(d_pwr), NULL);
+	if (!event)
+		return -ENOMEM;
+
+	evdi_event_queue(evdi, event);
+
+	return 0;
+}
+#endif

@@ -31,26 +31,6 @@ static const uint64_t evdi_modifiers[] = {
 };
 #endif
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
-static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
-			     struct drm_crtc_state *crtc_state,
-			     struct drm_plane_state *plane_state)
-{
-	drm_crtc_vblank_on(&pipe->crtc);
-}
-#else
-static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
-			     struct drm_crtc_state *crtc_state)
-{
-	drm_crtc_vblank_on(&pipe->crtc);
-}
-#endif
-
-static void evdi_pipe_disable(struct drm_simple_display_pipe *pipe)
-{
-	drm_crtc_vblank_off(&pipe->crtc);
-}
-
 static __always_inline int evdi_pipe_slot(const struct evdi_device *evdi,
 			const struct drm_simple_display_pipe *pipe)
 {
@@ -64,6 +44,43 @@ static __always_inline int evdi_pipe_slot(const struct evdi_device *evdi,
 		return -ENOENT;
 
 	return (int)slot;
+}
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
+static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
+			     struct drm_crtc_state *crtc_state,
+			     struct drm_plane_state *plane_state)
+{
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	struct evdi_device *evdi = pipe->plane.dev->dev_private;
+	int slot = evdi_pipe_slot(evdi, pipe);
+	evdi_queue_power_event(evdi, slot, true);
+#endif
+	drm_crtc_vblank_on(&pipe->crtc);
+}
+#else
+static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
+			     struct drm_crtc_state *crtc_state)
+{
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	struct evdi_device *evdi = pipe->plane.dev->dev_private;
+	int slot = evdi_pipe_slot(evdi, pipe);
+	evdi_queue_power_event(evdi, slot, true);
+#endif
+	drm_crtc_vblank_on(&pipe->crtc);
+}
+#endif
+
+static void evdi_pipe_disable(struct drm_simple_display_pipe *pipe)
+{
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	struct evdi_device *evdi = pipe->plane.dev->dev_private;
+	int slot = evdi_pipe_slot(evdi, pipe);
+	drm_crtc_vblank_off(&pipe->crtc);
+	evdi_queue_power_event(evdi, slot, false);
+#else
+	drm_crtc_vblank_off(&pipe->crtc);
+#endif
 }
 
 static void evdi_pipe_update(struct drm_simple_display_pipe *pipe,

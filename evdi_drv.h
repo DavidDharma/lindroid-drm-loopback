@@ -233,6 +233,13 @@ struct evdi_gem_object {
 	u32 gralloc_id;
 };
 
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+struct evdi_disp_power {
+	int display_id;
+	bool power_on;
+};
+#endif
+
 static inline struct evdi_gem_object *to_evdi_gem(struct drm_gem_object *obj)
 {
 	return container_of(obj, struct evdi_gem_object, base);
@@ -394,7 +401,9 @@ int evdi_queue_swap_event(struct evdi_device *evdi, int id, int display_id, u32 
 int evdi_queue_destroy_event(struct evdi_device *evdi, int id, struct drm_file *owner);
 int evdi_ioctl_vsync(struct drm_device *dev, void *data, struct drm_file *file);
 int evdi_ioctl_set_power_mode(struct drm_device *dev, void *data, struct drm_file *file);
-
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+int evdi_queue_power_event(struct evdi_device *evdi, int display_id, bool pwr_on);
+#endif
 /* evdi_event.c */
 int evdi_event_init(struct evdi_device *evdi);
 void evdi_event_cleanup(struct evdi_device *evdi);
