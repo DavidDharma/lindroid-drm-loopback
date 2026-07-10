@@ -27,3 +27,11 @@ config DRM_LINDROID_EVDI_KUNIT_TEST
 
 		If in doubt, say "N".
 
+config DRM_LINDROID_EVDI_REAL_HWC
+	tristate "Extend DRM_LINDROID_EVDI for use with a real HWC"
+	depends on DRM_LINDROID_EVDI
+	help
+	  Additional support for using DRM_LINDROID_EVDI with the
+	  real HWC on systems such as Droidian.
+
+	  If unsure, say "N".
