@@ -54,9 +54,26 @@ static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
 #if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
 	struct evdi_device *evdi = pipe->plane.dev->dev_private;
 	int slot = evdi_pipe_slot(evdi, pipe);
-	evdi_queue_power_event(evdi, slot, true);
-#endif
+	struct evdi_vblank_timer *t = &evdi->vblank_timers[slot];
+	u64 refresh_hz;
+	u64 period_ns;
+
+	refresh_hz = drm_mode_vrefresh(&crtc_state->mode);
+	if (!refresh_hz)
+		refresh_hz = 60;
+
+	period_ns = div_u64(NSEC_PER_SEC, refresh_hz);
+	t->period = ns_to_ktime(period_ns);
+
 	drm_crtc_vblank_on(&pipe->crtc);
+
+	evdi_queue_power_event(evdi, slot, true);
+	hrtimer_start(&t->timer,
+		      t->period,
+		      HRTIMER_MODE_REL_PINNED);
+#else
+	drm_crtc_vblank_on(&pipe->crtc);
+#endif
 }
 #else
 static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
@@ -65,9 +82,25 @@ static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
 #if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
 	struct evdi_device *evdi = pipe->plane.dev->dev_private;
 	int slot = evdi_pipe_slot(evdi, pipe);
-	evdi_queue_power_event(evdi, slot, true);
-#endif
+	struct evdi_vblank_timer *t = &evdi->vblank_timers[slot];
+	u64 refresh_hz;
+	u64 period_ns;
+
+	refresh_hz = drm_mode_vrefresh(&crtc_state->mode);
+	if (!refresh_hz)
+		refresh_hz = 60;
+
+	period_ns = div_u64(NSEC_PER_SEC, refresh_hz);
+	t->period = ns_to_ktime(period_ns);
+
 	drm_crtc_vblank_on(&pipe->crtc);
+	hrtimer_start(&t->timer,
+		      t->period,
+		      HRTIMER_MODE_REL_PINNED);
+	evdi_queue_power_event(evdi, slot, true);
+#else
+	drm_crtc_vblank_on(&pipe->crtc);
+#endif
 }
 #endif
 
@@ -78,6 +111,7 @@ static void evdi_pipe_disable(struct drm_simple_display_pipe *pipe)
 	int slot = evdi_pipe_slot(evdi, pipe);
 	drm_crtc_vblank_off(&pipe->crtc);
 	evdi_queue_power_event(evdi, slot, false);
+	hrtimer_cancel(&evdi->vblank_timers[slot].timer);
 #else
 	drm_crtc_vblank_off(&pipe->crtc);
 #endif
@@ -155,6 +189,25 @@ static void evdi_pipe_update(struct drm_simple_display_pipe *pipe,
 				    generation, efb->owner);
 }
 
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+static enum hrtimer_restart evdi_vblank_timer_func(struct hrtimer *t)
+{
+	struct evdi_vblank_timer *ep =
+		container_of(t, struct evdi_vblank_timer, timer);
+
+	struct drm_crtc *crtc = &ep->evdi->pipe[ep->slot].crtc;
+
+	if (drm_crtc_vblank_get(crtc) == 0) {
+		drm_crtc_handle_vblank(crtc);
+		drm_crtc_vblank_put(crtc);
+	}
+
+	hrtimer_forward_now(t, ep->period);
+
+	return HRTIMER_RESTART;
+}
+#endif
+
 #if !EVDI_HAVE_ATOMIC_HELPERS
 static void evdi_crtc_dpms(struct drm_crtc *crtc, int mode)
 {
@@ -193,7 +246,9 @@ int evdi_modeset_init(struct drm_device *dev)
 	struct evdi_device *evdi = dev->dev_private;
 	int ret = 0;
 	int i;
-
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	struct evdi_vblank_timer *ep;
+#endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 	ret = drm_mode_config_init(dev);
 	if (ret) {
@@ -242,6 +297,15 @@ int evdi_modeset_init(struct drm_device *dev)
 			evdi_err("Failed to initialize simple display pipe[%d]: %d", i, ret);
 			goto err_pipe;
 		}
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+		ep = &evdi->vblank_timers[i];
+
+		hrtimer_init(&ep->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_PINNED);
+		ep->timer.function = evdi_vblank_timer_func;
+		ep->period = ns_to_ktime(NSEC_PER_SEC / 60);
+		ep->evdi = evdi;
+		ep->slot = i;
+#endif
 	}
 
 #if !EVDI_HAVE_ATOMIC_HELPERS

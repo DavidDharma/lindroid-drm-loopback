@@ -300,6 +300,15 @@ struct evdi_file_priv {
 	unsigned long pending_swaps;
 };
 
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+struct evdi_vblank_timer {
+	struct hrtimer timer;
+	ktime_t period;
+	struct evdi_device *evdi;
+	int slot;
+};
+#endif
+
 struct evdi_device {
 	struct drm_device *ddev;
 	struct drm_connector *connector[LINDROID_MAX_CONNECTORS];
@@ -338,6 +347,9 @@ struct evdi_device {
 	struct mutex config_mutex;
 
 	struct platform_device *pdev;
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	struct evdi_vblank_timer vblank_timers[LINDROID_MAX_CONNECTORS];
+#endif
 
 #ifdef EVDI_HAVE_XARRAY
 	struct xarray file_xa;
