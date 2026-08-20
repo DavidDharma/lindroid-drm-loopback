@@ -182,6 +182,11 @@ int evdi_connector_init(struct drm_device *dev, struct evdi_device *evdi)
 {
 	struct drm_connector *connector;
 	int ret = 0, i, j;
+	int connector_type = DRM_MODE_CONNECTOR_VIRTUAL;
+
+#if IS_ENABLED(CONFIG_DRM_LINDROID_EVDI_REAL_HWC)
+	connector_type = DRM_MODE_CONNECTOR_DSI;
+#endif
 
 	if (unlikely(!dev || !evdi))
 		return -EINVAL;
@@ -195,10 +200,10 @@ int evdi_connector_init(struct drm_device *dev, struct evdi_device *evdi)
 #if EVDI_HAVE_CONNECTOR_INIT_WITH_DDC
 		ret = drm_connector_init_with_ddc(dev, connector,
 						  &evdi_connector_funcs,
-						  DRM_MODE_CONNECTOR_VIRTUAL, NULL);
+						  connector_type, NULL);
 #else
 		ret = drm_connector_init(dev, connector, &evdi_connector_funcs,
-					 DRM_MODE_CONNECTOR_VIRTUAL);
+					 connector_type);
 #endif
 		if (ret) {
 			evdi_err("Failed to initialize connector[%d]: %d", i, ret);
