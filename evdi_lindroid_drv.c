@@ -297,6 +297,7 @@ static int evdi_platform_probe(struct platform_device *pdev)
 
 #if !EVDI_HAVE_ATOMIC_HELPERS
 	evdi_warn("2eme init drm_vlank dans evdi_lindroid_drv");
+	pr_info("2eme init drm_vlank dans evdi_lindroid_drv");
 //	ret = drm_vblank_init(ddev, LINDROID_MAX_CONNECTORS);
 //	if (ret)
 //		evdi_warn("vblank init failed: %d", ret);
