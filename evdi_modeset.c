@@ -92,12 +92,16 @@ static void evdi_pipe_enable(struct drm_simple_display_pipe *pipe,
 
 	period_ns = div_u64(NSEC_PER_SEC, refresh_hz);
 	t->period = ns_to_ktime(period_ns);
-
+	pr_info("[EVDI-VBLANK] pipe_enable slot=%d refresh=%llu period_ns=%llu\n",
+        slot, refresh_hz, period_ns);
+	
 	drm_crtc_vblank_on(&pipe->crtc);
 	hrtimer_start(&t->timer,
 		      t->period,
 		      HRTIMER_MODE_REL_PINNED);
+	pr_info("[EVDI-VBLANK] hrtimer started slot=%d\n", slot);
 	evdi_queue_power_event(evdi, slot, true);
+
 #else
 	drm_crtc_vblank_on(&pipe->crtc);
 #endif
@@ -196,8 +200,9 @@ static enum hrtimer_restart evdi_vblank_timer_func(struct hrtimer *t)
 		container_of(t, struct evdi_vblank_timer, timer);
 
 	struct drm_crtc *crtc = &ep->evdi->pipe[ep->slot].crtc;
-
+	pr_info("[EVDI-VBLANK] timer callback slot=%d\n", ep->slot);
 	if (drm_crtc_vblank_get(crtc) == 0) {
+		pr_info("[EVDI-VBLANK] handle_vblank slot=%d\n", ep->slot);
 		drm_crtc_handle_vblank(crtc);
 		drm_crtc_vblank_put(crtc);
 	}
