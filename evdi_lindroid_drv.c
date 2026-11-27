@@ -64,6 +64,15 @@ static const struct drm_ioctl_desc evdi_ioctls[] = {
 			 EVDI_IOCTL_FLAGS),
 };
 
+static int evdi_enable_vblank(struct drm_device *dev, unsigned int pipe)
+{
+	return 0;
+}
+
+static void evdi_disable_vblank(struct drm_device *dev, unsigned int pipe)
+{
+}
+
 static struct drm_driver evdi_driver = {
 	.driver_features = DRIVER_MODESET |
 			  DRIVER_RENDER |
@@ -76,6 +85,8 @@ static struct drm_driver evdi_driver = {
 			  DRIVER_GEM,
 
 	.dumb_create = evdi_dumb_create,
+	.enable_vblank = evdi_enable_vblank,
+	.disable_vblank = evdi_disable_vblank,
 #if KERNEL_VERSION(5, 9, 0) <= LINUX_VERSION_CODE
 	.gem_create_object = NULL,
 #endif
